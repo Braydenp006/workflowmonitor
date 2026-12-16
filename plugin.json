@@ -1,7 +1,7 @@
 {
   "name": "workflow-monitor",
-  "version": "1.0.0",
-  "description": "Universal, project-scoped GitHub Actions workflow monitor that watches the active repo's workflows, diagnoses failures, fixes them, and pushes fix commits.",
+  "version": "1.1.0",
+  "description": "Universal, project-scoped GitHub Actions workflow monitor that watches the active repo's workflows, diagnoses failures, fixes them, and pushes fix commits. Runs in Mistral Vibe (terminal and OpenCode) and Antigravity.",
   "author": "Braydenp006",
   "repository": "https://github.com/Braydenp006/workflowmonitor"
 }

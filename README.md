@@ -1,6 +1,8 @@
 # workflowmonitor
 
-A universal, project-scoped Antigravity plugin that turns your agent into an active GitHub Actions workflow monitor for whichever repository you activate it in.
+A universal, project-scoped GitHub Actions workflow monitor. It turns your agent into an active CI watcher for whichever repository you activate it in: it checks the workflows, diagnoses HEAD failures, fixes the root cause, and lands clean `fix:` commits.
+
+Supported hosts: **Mistral Vibe** (terminal and Vibe inside OpenCode) and **Antigravity**.
 
 ## Requirements
 
@@ -10,16 +12,25 @@ A universal, project-scoped Antigravity plugin that turns your agent into an act
 
 ## Install
 
-Using the Antigravity CLI:
+The same skill folder works on every host; only the install path differs.
+
+**OpenCode / Claude-style skills:**
+
+```bash
+git clone https://github.com/Braydenp006/workflowmonitor.git ~/Projects/workflowmonitor
+ln -s ~/Projects/workflowmonitor/skills/workflow-monitor ~/.claude/skills/workflow-monitor
+```
+
+**Vibe terminal:**
+
+```bash
+ln -s ~/Projects/workflowmonitor/skills/workflow-monitor ~/.vibe/skills/workflow-monitor
+```
+
+**Antigravity CLI:**
 
 ```bash
 agy plugin install https://github.com/Braydenp006/workflowmonitor
-```
-
-Or clone directly into your global Antigravity plugins directory:
-
-```bash
-git clone https://github.com/Braydenp006/workflowmonitor.git ~/.gemini/config/plugins/workflow-monitor
 ```
 
 ## Usage
@@ -33,13 +44,35 @@ Open any GitHub-backed project and ask the agent:
 The agent will:
 
 1. Scope itself strictly to the active workspace's repository and branch.
-2. Check all workflows on a recurring schedule using Antigravity's built-in `schedule` tool (no shell `sleep` polling).
-3. Whenever a workflow fails, fetch the failed logs, diagnose the failure, fix the root cause (leaving unrelated uncommitted edits untouched and respecting the project's `AGENTS.md` / `GEMINI.md`), and push a commit formatted as:
+2. Check every workflow's latest run with the bundled checker, which distinguishes failures on HEAD from stale failures on older commits.
+3. On a HEAD failure: fetch the failed logs, diagnose, fix the root cause (leaving unrelated uncommitted edits untouched and respecting the project's `AGENTS.md`), and push a commit formatted as:
+
    ```text
    fix: <short commit name>
 
    <concise 1-2 sentence description of what was wrong and how it was fixed>
    ```
-4. Re-run transient infrastructure flakes cleanly, and stop to ask if a fix requires restricted changes or repeats 3 times in a row.
 
-Say **"stop monitoring"** at any time to cancel the scheduled check.
+4. Re-run transient infrastructure flakes with `gh run rerun <id> --failed` instead of touching code.
+5. Stop and ask when a fix needs restricted changes, when project rules forbid the agent from committing, or when the same failure repeats three times.
+
+Monitoring is scheduled by the host, never by a shell `sleep` loop:
+
+| Host | Scheduler |
+| --- | --- |
+| Vibe inside OpenCode | `automation` tool (5-minute prompt automation) |
+| Vibe terminal | `cron` tool |
+| Antigravity | `schedule` tool |
+
+Say **"stop monitoring"** at any time to cancel the schedule.
+
+## Checker exit codes
+
+`scripts/check_workflows.sh` runs from any directory inside the repo:
+
+| Exit | Meaning |
+| --- | --- |
+| `0` | Everything on HEAD passed |
+| `1` | A workflow failed on HEAD — actionable |
+| `2` | Attention only: run in progress, cancelled run, or a stale failure on an older commit |
+| `3` | Not inside a git repository |
