@@ -109,6 +109,7 @@ Keep a small JSON ledger at `~/.local/state/workflow-monitor/<owner>__<repo>.jso
 - Read it before fixing; after each attempt, record the workflow, a one-line fingerprint of the cause, the attempt count, and the run id.
 - Same fingerprint on the third attempt: stop the watcher and the schedule, report the blocker, and stop pushing.
 - Reset a workflow's counter once it passes on HEAD.
+- After you handle a wake-up, delete the watcher's signature file (`~/.local/state/workflow-monitor/watch-*.sig`) before restarting it. It is keyed by failing run id, and a rerun keeps the id, so a stale signature would hide the next failure of that same run.
 
 ## Reporting
 
