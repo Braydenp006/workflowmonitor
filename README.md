@@ -56,15 +56,15 @@ The agent will:
 4. Re-run transient infrastructure flakes with `gh run rerun <id> --failed` instead of touching code.
 5. Stop and ask when a fix needs restricted changes, when project rules forbid the agent from committing, or when the same failure repeats three times.
 
-Monitoring is scheduled by the host, never by a shell `sleep` loop:
+Monitoring is event-driven by default: `scripts/watch_workflows.sh [interval-seconds] [max-hours]` polls GitHub on an interval and exits `1` only when a workflow fails on HEAD, so the agent is woken by that failure instead of on every check. A six-hourly watchdog prompt restarts the watcher if the host drops it.
 
-| Host | Scheduler |
-| --- | --- |
-| Vibe inside OpenCode | `automation` tool (5-minute prompt automation) |
-| Vibe terminal | `cron` tool |
-| Antigravity | `schedule` tool |
+| Host | Background watcher | Fallback schedule |
+| --- | --- | --- |
+| Vibe inside OpenCode | `tools.process.start` | `automation` tool |
+| Vibe terminal | process tool / shell background job | `cron` tool |
+| Antigravity | shell background job | `schedule` tool |
 
-Say **"stop monitoring"** at any time to cancel the schedule.
+Say **"stop monitoring"** at any time to cancel the watcher and schedule.
 
 ## Checker exit codes
 

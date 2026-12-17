@@ -14,17 +14,28 @@ Watch GitHub Actions for the **current workspace's repository only**, diagnose f
 
 ## Host setup
 
-The monitor runs as an agent turn, so the schedule lives in the host, not in a `sleep` loop.
+Prefer the **event-driven watcher**: it polls without a model turn and only wakes the agent when a workflow fails on HEAD. Keep a scheduled check only as a fallback or as a watchdog for the watcher.
 
-- **Vibe inside OpenCode:** create a recurring `automation` (Code Mode tool `tools.automation.create`) with `{ type: "every", every: "5 minutes" }` and a `prompt` action whose text names the workspace path, repo, branch, and this skill. Deliver it to the session that is acting as the monitor. Stop it with `automation.delete` (list first with `automation.list`).
-- **Vibe in a terminal:** use Vibe's `cron` tool with `interval_seconds: 300` and the same two-part prompt (short title line, then the instruction).
-- **Antigravity (`agy`):** use its `schedule` tool and `manage_task` with `Action: "kill"`, as before.
+### Watcher (preferred, cheap)
 
-Name the exact paths in the scheduled prompt so the wake-up works with fresh context:
+Run `scripts/watch_workflows.sh [interval-seconds] [max-hours]` as a background process from the workspace root. It prints the status and exits `1` on the first HEAD failure; the host reports that exit to the agent. While everything is green or still running it sleeps, costing nothing.
+
+- **Vibe inside OpenCode / terminal:** `tools.process.start` (or the host's background-process tool) with `bash <plugin>/scripts/watch_workflows.sh 180 12`. After a fix, restart it. If it reports a timeout exit `0`, restart it too.
+- Keep a watchdog so a dead watcher cannot leave the repo unmonitored: a `prompt` automation every 6 hours that runs the checker once and restarts the watcher when `tools.process.list` no longer shows it. That is a handful of turns a day, not one every five minutes.
+
+### Scheduled check (fallback)
+
+Use a recurring prompt only when the host has no background processes.
+
+- **Vibe inside OpenCode:** `tools.automation.create` with `{ type: "every", every: "30 minutes" }` and a `prompt` action naming the workspace path, repo, branch, and this skill.
+- **Vibe in a terminal:** Vibe's `cron` tool with the same prompt.
+- **Antigravity (`agy`):** its `schedule` tool and `manage_task` with `Action: "kill"`.
+
+Name the exact paths in any prompt so the wake-up works with fresh context:
 
 ```text
 Workflow monitor: /home/me/proj (repo owner/name, branch main)
-Check with: bash /path/to/workflowmonitor/scripts/check_workflows.sh
+Check with: bash /path/to/workflowmonitor/scripts/watch_workflows.sh 180 12
 Act as the workflow-monitor skill: fix HEAD failures only, stay quiet when green.
 ```
 
@@ -90,7 +101,7 @@ Keep a small JSON ledger at `~/.local/state/workflow-monitor/<owner>__<repo>.jso
 ```
 
 - Read it before fixing; after each attempt, record the workflow, a one-line fingerprint of the cause, the attempt count, and the run id.
-- Same fingerprint on the third attempt: cancel the schedule, report the blocker, and stop pushing.
+- Same fingerprint on the third attempt: stop the watcher and the schedule, report the blocker, and stop pushing.
 - Reset a workflow's counter once it passes on HEAD.
 
 ## Reporting
@@ -99,4 +110,4 @@ Keep a small JSON ledger at `~/.local/state/workflow-monitor/<owner>__<repo>.jso
 - Fixed: what failed, why, what changed, commit hash.
 - Blocked (project rules, restricted area, loop breaker): say plainly what is blocked and what the user must do.
 
-Stop when the user says "stop monitoring": delete or pause the automation/cron entry and confirm in one line.
+Stop when the user says "stop monitoring": stop the watcher process, delete or pause the automation/cron entry, and confirm in one line.
