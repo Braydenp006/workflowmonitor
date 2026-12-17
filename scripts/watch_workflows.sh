@@ -58,7 +58,8 @@ while :; do
     # must not nag the agent again.
     sig="$(printf '%s\n' "$out" | grep -E '^\[(STALE-)?FAILED\]' | grep -oE '#[0-9]+' | sort -u | tr '\n' ' ')"
     if [ -f "$sig_file" ] && [ "$(cat "$sig_file")" = "$sig" ]; then
-      exit 0
+      sleep "$INTERVAL"
+      continue
     fi
     printf '%s' "$sig" > "$sig_file"
     text="Workflow monitor wake-up (automated, not from the user): a checked workflow failed.
