@@ -18,10 +18,16 @@ Prefer the **event-driven watcher**: it polls without a model turn and only wake
 
 ### Watcher (preferred, cheap)
 
-Run `scripts/watch_workflows.sh [interval-seconds] [max-hours]` as a background process from the workspace root. It prints the status and exits `1` on the first HEAD failure; the host reports that exit to the agent. While everything is green or still running it sleeps, costing nothing.
+Run `scripts/watch_workflows.sh [interval-seconds] [max-hours] [session-id]` as a background process from the workspace root. It prints the status and exits `1` on the first HEAD failure; the host reports that exit to the agent. While everything is green or still running it sleeps, costing nothing.
 
-- **Vibe inside OpenCode / terminal:** `tools.process.start` (or the host's background-process tool) with `bash <plugin>/scripts/watch_workflows.sh 180 12`. After a fix, restart it. If it reports a timeout exit `0`, restart it too.
-- Keep a watchdog so a dead watcher cannot leave the repo unmonitored: a `prompt` automation every 6 hours that runs the checker once and restarts the watcher when `tools.process.list` no longer shows it. That is a handful of turns a day, not one every five minutes.
+- **Vibe inside OpenCode / terminal:** start it detached so an app-server restart cannot drop it, and give it the session to wake:
+  ```bash
+  setsid nohup bash <plugin>/scripts/watch_workflows.sh 180 12 <session-id> \
+    >> ~/.local/state/workflow-monitor/watch.log 2>&1 < /dev/null &
+  ```
+  With a session id it delivers a failure with `opencode api POST /api/session/<session-id>/prompt`, which wakes the agent even when the watcher is detached. It records the failing run ids and will not wake twice for the same failure. After a fix, restart it. If it reports a timeout exit `0`, restart it too.
+- Keep a watchdog so a dead watcher cannot leave the repo unmonitored: a `prompt` automation every 6 hours that runs the checker once and restarts the watcher when `tools.process.list` (and `pgrep -f watch_workflows.sh`) no longer shows it. That is a handful of turns a day, not one every five minutes.
+- Never rely on an owned background process surviving an app-server restart; check it with `pgrep` before assuming coverage.
 
 ### Scheduled check (fallback)
 

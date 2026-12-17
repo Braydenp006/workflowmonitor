@@ -56,7 +56,7 @@ The agent will:
 4. Re-run transient infrastructure flakes with `gh run rerun <id> --failed` instead of touching code.
 5. Stop and ask when a fix needs restricted changes, when project rules forbid the agent from committing, or when the same failure repeats three times.
 
-Monitoring is event-driven by default: `scripts/watch_workflows.sh [interval-seconds] [max-hours]` polls GitHub on an interval and exits `1` only when a workflow fails on HEAD, so the agent is woken by that failure instead of on every check. A six-hourly watchdog prompt restarts the watcher if the host drops it.
+Monitoring is event-driven by default: `scripts/watch_workflows.sh [interval-seconds] [max-hours] [session-id]` polls GitHub on an interval and only speaks up when a workflow fails, so the agent is woken by that failure instead of on every check. Run it detached (`setsid nohup … &`) so an app-server restart cannot drop it; with a session id it wakes that session through `opencode api`, and it never wakes twice for the same failing run. A six-hourly watchdog prompt restarts the watcher if the host loses it.
 
 | Host | Background watcher | Fallback schedule |
 | --- | --- | --- |
